@@ -37,116 +37,65 @@ description: Control the device status bar.
 > The `StatusBar` object provides some functions to customize the iOS and Android StatusBar.
 
 > [!WARNING]
-> This plugin is deprecated. Use the status bar functionality built into the Cordova platform cores instead. See [Deprecation and migration](#deprecation-and-migration) for replacements and remaining differences.
+> This plugin is deprecated. Use the status bar functionality built into the Cordova platform cores instead.
 
 ## Deprecation and migration
 
-Basic status bar functionality is built into [cordova-android 15.0.0](https://cordova.apache.org/announcements/2026/03/06/cordova-android-15.0.0.html) and [cordova-ios 8.0.0](https://cordova.apache.org/announcements/2025/11/23/cordova-ios-8.0.0.html) and later. The cores provide the JavaScript API `window.statusbar` in place of this plugin's [StatusBar](#methods) object. Status bar development will continue in the platform cores.
+Basic status bar support is built into [cordova-android 15.0.0](https://cordova.apache.org/announcements/2026/03/06/cordova-android-15.0.0.html) and [cordova-ios 8.0.0](https://cordova.apache.org/announcements/2025/11/23/cordova-ios-8.0.0.html) and later. The built-in JavaScript API is `window.statusbar`. Some features require newer platform versions.
 
-The comparison below describes [cordova-android 15.1.0](https://cordova.apache.org/announcements/2026/07/22/cordova-android-15.1.0.html) and [cordova-ios 8.2.0](https://github.com/apache/cordova-ios/releases/tag/rel/8.2.0). The core functionality is not a direct replacement for every plugin feature.
+### Migration
 
-- [Light or dark text and icons](#light-or-dark-text-and-icons)
-- [Show, hide, visibility](#show-hide-visibility)
-- [Background color](#background-color)
-- [Overlay the WebView or reserve space for the bar](#overlay-the-webview-or-reserve-space-for-the-bar)
-- [Status bar tap and scroll-to-top configuration](#status-bar-tap-and-scroll-to-top-configuration)
-- [Migrating an app](#migrating-an-app)
+#### Migrating an app
 
-### Light or dark text and icons
+1. Check which features your app uses in the table below and update Cordova Android and iOS to the required versions.
+2. Replace the plugin's JavaScript calls and update your `config.xml` preferences or HTML meta tags. Use `window.statusbar` after `deviceready`.
+3. Remove the plugin and rebuild the app.
 
-#### Plugin
+   ```sh
+   cordova plugin remove cordova-plugin-statusbar
+   ```
 
-- config.xml preference [StatusBarStyle](#configxml)
-- JS API [StatusBar.styleDefault()](#statusbarstyledefault) and [StatusBar.styleLightContent()](#statusbarstylelightcontent).
+4. Verify the status bar's appearance, visibility, and layout on each platform you support. Test with the plugin removed because the cores forward visibility and color operations to it while it is installed.
 
-#### cordova-android
+#### API and configuration replacements
 
-- Appearance is determined by the background color.
-- Since cordova-android 15.1.0, this also applies when using the JS API `window.statusbar.setBackgroundColor(cssColor)` in edge-to-edge mode.
+| Task | Plugin (Old Way) | Built-in replacement |
+| --- | --- | --- |
+| Choose light or dark text and icons | **`config.xml` preference** [`StatusBarStyle`](#configxml)<br>**JavaScript API** [`StatusBar.styleDefault()`](#statusbarstyledefault), [`StatusBar.styleLightContent()`](#statusbarstylelightcontent) | **`config.xml` preference** Set `StatusBarBackgroundColor`.<br>**JavaScript API** Call `window.statusbar.setBackgroundColor(cssColor)` at runtime.<br>Use a dark color for light text and icons, or a light color for dark text and icons. See the [platform version requirements](#light-or-dark-text-and-icons). |
+| Show, hide, or check visibility | **JavaScript API** [`StatusBar.show()`](#statusbarshow), [`StatusBar.hide()`](#statusbarhide), [`StatusBar.isVisible`](#statusbarisvisible) | **JavaScript API** Set or read `window.statusbar.visible`. See the [Android version limitation](#show-hide-visibility). |
+| Set the background color | **`config.xml` preference** [`StatusBarBackgroundColor`](#configxml)<br>**JavaScript API** [`StatusBar.backgroundColorByName()`](#statusbarbackgroundcolorbyname), [`StatusBar.backgroundColorByHexString()`](#statusbarbackgroundcolorbyhexstring) | **`config.xml` preference** Keep `StatusBarBackgroundColor`.<br>**JavaScript API** Call `window.statusbar.setBackgroundColor(cssColor)` at runtime.<br>**HTML meta tag** iOS also supports `theme-color`.<br>See [color formats and platform behavior](#background-color). |
+| Draw beneath the status bar or reserve space | **`config.xml` preference** [`StatusBarOverlaysWebView`](#configxml)<br>**JavaScript API** [`StatusBar.overlaysWebView()`](#statusbaroverlayswebview) | **`config.xml` preference** Android uses `AndroidEdgeToEdge`.<br>**HTML meta tag** iOS uses `viewport-fit` in the viewport meta tag.<br>See [layout options and limitations](#overlay-the-webview-or-reserve-space-for-the-bar). |
+| Handle status bar taps or configure scroll-to-top | **`config.xml` preference** [`StatusBarDefaultScrollToTop`](#configxml) (iOS only)<br>**JavaScript event** [`statusTap`](#statustap) (iOS only) | [No direct replacement](#status-bar-tap-and-scroll-to-top-configuration). |
 
-#### cordova-ios
+#### Light or dark text and icons
 
-- iOS 18.5 and later automatically choose the appearance based on the background color.
-- Since cordova-ios 8.2.0, Cordova uses the background luminance to choose light or dark text and icons on iOS versions earlier than 18.5. [cordova-ios PR #1689](https://github.com/apache/cordova-ios/pull/1689)
+- **Android** chooses the icon and text appearance based on the background color. This also applies to runtime color changes in edge-to-edge mode starting in [cordova-android 15.1.0](https://cordova.apache.org/announcements/2026/07/22/cordova-android-15.1.0.html).
+- **iOS** chooses the appearance automatically on iOS 18.5 and later. Starting in [cordova-ios 8.2.0](https://cordova.apache.org/announcements/2026/11/09/cordova-ios-8.2.0.html), Cordova chooses the appearance based on background luminance on earlier iOS versions.
 
-### Show, hide, visibility
+#### Show, hide, visibility
 
-#### Plugin
+Set `window.statusbar.visible` to `true` to show the bar or `false` to hide it. With the plugin removed, the getter returns the last value assigned in JavaScript and starts at `true`.
 
-- JS API [StatusBar.show()](#statusbarshow) and [StatusBar.hide()](#statusbarhide).
-- JS API [StatusBar.isVisible](#statusbarisvisible)
+- **Android** changes the visibility of Cordova's background view in cordova-android 15.1.0. Showing or hiding the system status bar in both layout modes, including edge-to-edge, is available on [cordova-android `master`](https://github.com/apache/cordova-android/pull/2000). A swipe from the top can temporarily reveal a hidden system bar.
+- **iOS** shows or hides the system status bar when you set the property.
 
-#### cordova-android
+#### Background color
 
-- Assign `true` to `window.statusbar.visible` to show the status bar or `false` to hide it. The built-in getter returns the last value assigned in JavaScript (initially `true`).
-- In cordova-android 15.1.0, the built-in setter changes the visibility of Cordova’s status bar background view. On `master`, it also shows or hides the Android system status bar in both layout modes, including edge-to-edge. Android can temporarily reveal the hidden bar on a swipe from the top. [cordova-android PR #2000](https://github.com/apache/cordova-android/pull/2000)
+Both cores accept CSS colors that the WebView computes as `rgb()` or `rgba()`, such as `rebeccapurple` or `#RRGGBBAA`. This includes alpha starting in cordova-android 15.1.0 and [cordova-ios 8.1.1](https://cordova.apache.org/announcements/2026/07/07/cordova-ios-8.1.1.html).
 
-#### cordova-ios
+- **Android** keeps the status bar transparent in edge-to-edge mode. Your app's content provides the background. Use the color API to select the appearance of the text and icons.
+- **iOS** can read the background color from `<meta name="theme-color" content="#ffffff">`. You can update the tag at runtime or call `window.statusbar.setBackgroundColor(cssColor)` for an explicit override. When drawing beneath the bar, you can style the content behind it with CSS.
 
-- Assign `true` to `window.statusbar.visible` to show the status bar or `false` to hide it. The built-in getter returns the last value assigned in JavaScript (initially `true`).
+If you test while the plugin is still installed, Android forwards the color as `#AARRGGBB` and iOS forwards an opaque `#RRGGBB` value. [cordova-android `master`](https://github.com/apache/cordova-android/pull/2049) rounds fractional alpha to a whole byte before forwarding.
 
-### Background color
+#### Overlay the WebView or reserve space for the bar
 
-#### Plugin
+- **Android** uses `AndroidEdgeToEdge` in `config.xml` to choose the app's layout mode. Remove `StatusBarOverlaysWebView` from the Android configuration. The core has no equivalent to the plugin's runtime `overlaysWebView()` toggle. [Viewport-based layout support](https://github.com/apache/cordova-android/pull/2010) is proposed and is unavailable in cordova-android 15.1.0.
+- **iOS** uses `viewport-fit=cover` in the viewport meta tag to draw beneath the status bar. Omit it or use `viewport-fit=auto` for automatic safe-area insets. With `cover`, use CSS such as `env(safe-area-inset-top)` to keep interactive content clear of the bar. To control the system bar itself, use [`window.statusbar.visible`](#show-hide-visibility).
 
-- config.xml preference [StatusBarBackgroundColor](#configxml)
-- JS API [StatusBar.backgroundColorByName()](#statusbarbackgroundcolorbyname) and [StatusBar.backgroundColorByHexString()](#statusbarbackgroundcolorbyhexstring).
+#### Status bar tap and scroll-to-top configuration
 
-#### cordova-android
-
-- config.xml preference `StatusBarBackgroundColor`
-- JS API `window.statusbar.setBackgroundColor(cssColor)`. Since 15.1.0, in edge-to-edge mode the built-in API uses the color to choose light or dark status bar text and icons. The app’s content provides the background behind the status bar.
-
-#### cordova-ios
-
-- Use `<meta name="theme-color" content="#ffffff">` in the page for its status bar color. The tag can also be updated at runtime.
-- Use `window.statusbar.setBackgroundColor(cssColor)` for an explicit runtime override.
-- config.xml preference `StatusBarBackgroundColor`.
-- You can style the content behind the status bar in CSS when using `viewport-fit=cover`.
-
-#### Note
-
-The built-in API accepts CSS colors that the WebView computes as `rgb()` or `rgba()`, such as `rebeccapurple`, `#RRGGBBAA`, or `rgb(255 0 153)`. CSS alpha handling in the built-in path was fixed in cordova-android 15.1.0 and is supported since cordova-ios 8.1.1.
-
-When this plugin is installed, Android forwards the color as `#AARRGGBB`. Android `master` rounds fractional alpha to a whole byte before forwarding. iOS forwards an opaque `#RRGGBB` color. [cordova-android PR #2049](https://github.com/apache/cordova-android/pull/2049)
-
-### Overlay the WebView or reserve space for the bar
-
-#### Plugin
-
-- config.xml preference [StatusBarOverlaysWebView](#configxml)
-- Android: JS API [StatusBar.overlaysWebView()](#statusbaroverlayswebview)
-- iOS: `viewport-fit=contain` or `viewport-fit=cover`.
-
-#### cordova-android
-
-- config.xml preference `AndroidEdgeToEdge`, which is not a complete replacement for it. `<preference name="StatusBarOverlaysWebView" value="true">` cannot be adapted. The config.xml preference `StatusBarOverlaysWebView` is not supported. [cordova-android PR #2010](https://github.com/apache/cordova-android/pull/2010) proposes viewport-based layout handling which would support `viewport-fit=contain` or `viewport-fit=cover` like on iOS. It is still work in progress and is not available in 15.1.0.
-
-#### cordova-ios
-
-Use `viewport-fit=cover` in the viewport meta tag to draw beneath the status bar. Omit it or use `viewport-fit=auto` for automatic safe-area insets. This controls layout, not whether the system status bar is visible.
-
-### Status bar tap and scroll-to-top configuration
-
-#### Plugin
-
-- iOS only: config.xml preference `StatusBarDefaultScrollToTop` and JS event [statusTap](#statustap).
-
-#### cordova-ios
-
-No direct core replacement exists for the plugin's event or preference. Apps relying on custom tap handling need another implementation. This feature does not apply to Android.
-
-### Migrating an app
-
-Update to a platform version that supports the features your app needs, replace the plugin calls and preferences using the sections above, then remove the plugin:
-
-```sh
-cordova plugin remove cordova-plugin-statusbar
-```
-
-Use the core JavaScript API after `deviceready`. While this plugin is installed, reading `window.statusbar.visible` uses `StatusBar.isVisible`, and assigning it calls `StatusBar.show()` or `StatusBar.hide()`. Color changes are also forwarded to the plugin. Verify the built-in behavior after removing it.
-
-When drawing beneath the status bar on iOS, use CSS safe-area insets such as `env(safe-area-inset-top)` to keep interactive content clear of it.
+Apps that depend on the plugin's iOS `statusTap` event or `StatusBarDefaultScrollToTop` preference need their own implementation.
 
 The documentation below describes the deprecated plugin API for existing users.
 
